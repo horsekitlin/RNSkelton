@@ -15,12 +15,27 @@
 | CI/CD | [GitHub Actions](https://docs.github.com/en/actions) |
 | 語言 | TypeScript（`verbatimModuleSyntax: true`） |
 
+---
+
+## 專案現狀
+
+| 項目 | 狀態 | 說明 |
+|------|------|------|
+| Redux Store 架構 | 完成 | `legacy_createStore` + `redux-persist` + DevTools |
+| 條件式路由 | 完成 | 依 `isAuth` 與 `isLoading` 切換導航堆疊 |
+| Token 安全儲存 | 完成 | `expo-secure-store`，key 為 `authToken` |
+| Fetching 狀態追蹤 | 完成 | `fetchingMiddleware` 自動追蹤非同步 action |
+| Maestro E2E 流程 | 完成 | login + logout 兩個流程 |
+| GitHub Actions CI | 完成 | Android（KVM）+ iOS（Simulator）兩個 job |
+| `loginApi` | **需替換** | 目前為 mock，只接受 `demo` / `password` |
+
+---
+
 ## 快速開始
 
 ### 前置需求
 
-- Node.js 22+
-- Expo CLI：`npm install -g expo-cli`
+- Node.js 22+（`init_project.sh` 會在啟動時檢查版本）
 - EAS CLI：`npm install -g eas-cli`
 
 ### 初始化新專案
@@ -33,14 +48,16 @@ chmod +x lastest/init_project.sh lastest/add_packages.sh
 ./lastest/init_project.sh YourProjectName
 ```
 
-初始化腳本會自動：
+初始化腳本依序執行：
 
-1. 以 `npx create-expo-app` 建立 Expo 專案
-2. 複製 `template/` 內的所有模板檔案到 `src/`
-3. 複製 `lastest/tsconfig.json`、`lastest/metro.config.js`、`lastest/eas.json`
-4. 執行 `add_packages.sh` 安裝所有必要套件
-5. 將專案檔案提升到根目錄
-6. 刪除骨架檔案（`lastest/`、`template/`、`README.md`、`docs/`、`CHANGELOG.md`）
+1. `npx create-expo-app YourProjectName --example with-react-navigation`
+2. 移除 `node_modules`、`package-lock.json`，以 `yarn install` 重裝
+3. 建立 `src/`，將 `template/` 所有檔案複製進去
+4. 複製 `lastest/tsconfig.json`、`lastest/metro.config.js`、`lastest/eas.json` 到根目錄
+5. 執行 `add_packages.sh` 安裝所有套件
+6. 將 `YourProjectName/` 內容提升到當前目錄
+7. 刪除 `lastest/`、`template/`、`README.md`、`docs/`、`CHANGELOG.md`
+8. 若 `e2e/mobile/.env.example` 存在，自動複製為 `e2e/mobile/.env`
 
 ### 初始化後的後續步驟
 
@@ -98,7 +115,7 @@ TEST_PASSWORD=your_test_password
 
 **Step 6 — 替換 mock loginApi**
 
-`src/navigation/store/sagas/authSagas.ts` 中的 `loginApi` 為預留的 mock 實作（帳號 `demo` / 密碼 `password`），需替換為實際 API 呼叫：
+`src/navigation/store/sagas/authSagas.ts` 中的 `loginApi` 為 mock 實作（只接受帳號 `demo` / 密碼 `password`）：
 
 ```typescript
 // 替換這個 mock 函式
@@ -110,6 +127,16 @@ async function loginApi(credentials: LoginCredentials): Promise<LoginResponse> {
   });
   if (!response.ok) throw new Error('登入失敗');
   return response.json();
+}
+```
+
+`LoginResponse` 的型別定義在同一檔案中：
+
+```typescript
+interface LoginResponse {
+  id: string;
+  name: string;
+  token: string;
 }
 ```
 
@@ -129,7 +156,7 @@ npx expo start --android  # Android 模擬器
 
 ```
 src/
-├── App.tsx                          # 應用程式入口（Redux Provider + PersistGate）
+├── App.tsx                          # 應用程式入口（Provider → PersistGate → Navigation）
 ├── assets/
 │   ├── fonts/SpaceMono-Regular.ttf
 │   └── images/
@@ -160,6 +187,9 @@ src/
     └── store/
         ├── configureStore.ts        # Store 配置（redux-persist + DevTools）
         ├── hooks.ts                 # 型別安全的 Redux Hooks
+        ├── actions/
+        │   ├── authActions.ts       # signInAction、signOutAction
+        │   └── globalActions.ts     # startFetchingAction、stopFetchingAction
         ├── constants/
         │   └── actionTypes.ts       # Action 常數
         ├── middlewares/
@@ -179,87 +209,226 @@ src/
 
 ## 架構說明
 
-### 導航架構（條件式路由）
-
-根據認證狀態，`src/navigation/index.tsx` 渲染不同的導航堆疊：
+### App.tsx — 元件樹
 
 ```
-載入中  →  <ActivityIndicator>
+<Provider store={store}>
+  <PersistGate loading={null} persistor={persistor}>
+    <Navigation theme={...} linking={{ prefixes: ['helloworld://'] }} />
+  </PersistGate>
+</Provider>
+```
 
-已認證  →  Native Stack
-              └── HomeTabs (Bottom Tab)
-                    ├── Home
-                    └── Explore
+- 字型（SpaceMono）載入前回傳 `null`，SplashScreen 在 Navigation `onReady` 後隱藏。
 
-未認證  →  Native Stack
-              ├── Public（首頁，含前往登入按鈕）
-              └── Login
+### 導航架構（條件式路由）
+
+`src/navigation/index.tsx` 讀取兩個 Redux 狀態決定渲染哪個堆疊：
+
+```typescript
+const { isAuth } = useAppSelector((state) => state.auth);
+const isLoading = useAppSelector((state) =>
+  state.fetching.pendingActionTypes.includes(types.SIGN_IN),
+);
+```
+
+```
+isLoading === true  →  LoadingScreen（ActivityIndicator）
+
+isAuth === true     →  AuthenticatedStack（Native Stack）
+                          └── HomeTabs（Bottom Tab）
+                                ├── Home
+                                └── Explore
+                          └── NotFound
+
+isAuth === false    →  PublicStack（Native Stack）
+                          ├── Public
+                          └── Login
 ```
 
 ### Redux Store 架構
 
-Store 使用 `legacy_createStore` 搭配 `redux-persist`，狀態持久化到 `AsyncStorage`：
+**初始狀態（`initialState.ts`）：**
 
 ```typescript
-// src/navigation/store/configureStore.ts
-const enhancer = __DEV__
-  ? composeWithDevTools(applyMiddleware(...middlewares))
-  : compose(applyMiddleware(...middlewares));
-
-export const store = createStore(persistedReducer, enhancer);
-export const persistor = persistStore(store);
+{
+  auth: {
+    isAuth: false,
+    user: {},      // { id?: string; name?: string }
+    message: '',
+  },
+  fetching: {
+    pendingActionTypes: [],
+  }
+}
 ```
 
-**Reducers：**
+**Persist 設定（`configureStore.ts`）：**
 
-| Reducer | 狀態 |
-|---------|------|
-| `auth` | `{ isAuth, user, message }` |
-| `fetching` | `{ pendingActionTypes[] }` |
+```typescript
+const persistConfig = {
+  storage: AsyncStorage,
+  key: 'rn-skelton',
+  blacklist: ['fetching'],  // fetching 狀態不持久化
+};
+```
 
-`fetching` 加入 `persistConfig.blacklist`，不持久化。
-
-**Middlewares：**
+**Middleware 順序：**
 
 ```
 startFetchingMiddleware → sagaMiddleware → stopFetchingMiddleware
 ```
 
-`fetchingMiddleware` 追蹤非同步 action（以 `_SUCCESS`/`_ERROR` 結尾）的執行狀態。
+開發環境使用 `composeWithDevTools`，生產環境使用 `compose`。
 
-### Redux Saga 架構
+### Action 常數（`actionTypes.ts`）
 
-Saga 使用 watcher 模式：
+| Action | 類型 | 說明 |
+|--------|------|------|
+| `SIGN_IN` | 非同步（起始） | 觸發登入 Saga |
+| `SIGN_IN_SUCCESS` | 非同步（成功） | 自動產生 |
+| `SIGN_IN_ERROR` | 非同步（失敗） | 自動產生 |
+| `SIGN_OUT_REQUEST` | 同步 | 觸發登出 Saga |
+| `SIGN_OUT` | 同步 | 實際清除狀態 |
+| `START_FETCHING` | 同步 | 由 middleware 自動 dispatch |
+| `STOP_FETCHING` | 同步 | 由 middleware 自動 dispatch |
 
-```typescript
-// authSagas.ts 範例
-export function* signInSaga({ payload }: { payload: LoginCredentials }) {
-  try {
-    const response: LoginResponse = yield call(loginApi, payload);
-    yield call([SecureStore, SecureStore.setItemAsync], SECURE_TOKEN_KEY, response.token);
-    yield put(okSignIn(response));
-  } catch (error: any) {
-    yield put(errSignIn(error.message));
-  }
-}
+`basicAsyncActionTypes` 目前只有 `['SIGN_IN']`。新增 Action 時加入此陣列，`fetchingMiddleware` 與 Action 常數展開會自動處理。
+
+---
+
+## 完整資料流程
+
+以登入為例，從使用者點擊到畫面切換的完整流程：
+
+```
+1. 使用者點擊登入按鈕
+   LoginScreen → dispatch(signInAction({ username, password }))
+   → { type: 'SIGN_IN', payload: { username, password } }
+
+2. startFetchingMiddleware 攔截
+   SIGN_IN ∈ basicAsyncActionTypes
+   → dispatch({ type: 'START_FETCHING', payload: 'SIGN_IN' })
+   → fetchingReducer: pendingActionTypes = ['SIGN_IN']
+   → Navigation: isLoading = true → 渲染 LoadingScreen
+
+3. sagaMiddleware 攔截
+   watchSignInSaga: takeLatest('SIGN_IN', signInSaga)
+   → signInSaga 執行
+
+4a. 成功路徑
+   call(loginApi, payload)
+   → call(SecureStore.setItemAsync, 'authToken', response.token)
+   → put({ type: 'SIGN_IN_SUCCESS', payload: { isAuth: true, user: { id, name } } })
+   → authReducer: isAuth = true, user = { id, name }, message = ''
+
+4b. 失敗路徑
+   call(loginApi, payload) → throw Error(message)
+   → put({ type: 'SIGN_IN_ERROR', payload: { message } })
+   → authReducer: isAuth = false, user = {}, message = error.message
+
+5. stopFetchingMiddleware 攔截（成功或失敗）
+   SIGN_IN_SUCCESS / SIGN_IN_ERROR 匹配 /_SUCCESS|_ERROR/
+   → dispatch({ type: 'STOP_FETCHING', payload: 'SIGN_IN' })
+   → fetchingReducer: pendingActionTypes = []
+   → Navigation: isLoading = false
+
+6. 路由切換
+   成功：isAuth = true → 渲染 AuthenticatedStack
+   失敗：isAuth = false → 渲染 PublicStack，LoginScreen 顯示 message
 ```
 
-JWT token 透過 `expo-secure-store` 存入 iOS Keychain / Android Keystore。
+**登出流程：**
 
-### 型別安全的 Redux Hooks
+```
+HomeScreen → dispatch(signOutAction())
+→ { type: 'SIGN_OUT_REQUEST' }
+→ watchSignOutSaga: takeLatest('SIGN_OUT_REQUEST', signOutSaga)
+→ signOutSaga:
+    call(SecureStore.deleteItemAsync, 'authToken')
+    put({ type: 'SIGN_OUT' })
+→ authReducer: 重設為 initialState.auth
+→ Navigation: isAuth = false → 渲染 PublicStack
+```
+
+---
+
+## 錯誤處理設計
+
+### 錯誤狀態流向
+
+```
+loginApi 拋出 Error
+  ↓
+signInSaga catch (error: any)
+  ↓
+errSignIn(error.message)
+  = { type: 'SIGN_IN_ERROR', payload: { message: error.message } }
+  ↓
+authReducer case SIGN_IN_ERROR:
+  return { ...initialState.auth, message: payload?.message ?? '' }
+  ↓
+state.auth = { isAuth: false, user: {}, message: '使用者名稱或密碼錯誤' }
+```
+
+### UI 顯示
+
+`LoginScreen` 讀取 `state.auth.message`，非空時顯示錯誤區塊：
 
 ```typescript
-// 使用型別安全的 hooks
+{message ? (
+  <View testID="login-error-message" style={styles.errorContainer}>
+    <Text style={styles.errorText}>{message}</Text>
+  </View>
+) : null}
+```
+
+### 新增 Action 的錯誤處理
+
+1. 在 `actionTypes.ts` 的 `basicAsyncActionTypes` 加入新 Action 名稱
+2. 建立對應 Saga，`catch` 區塊 `put` `YOUR_ACTION_ERROR` action
+3. 在對應 Reducer 處理 `YOUR_ACTION_ERROR` case
+4. `fetchingMiddleware` 與 Action 常數展開會自動處理其餘部分
+
+---
+
+## Redux Saga 架構
+
+```typescript
+// watcher.ts
+export function* watchSignInSaga() {
+  yield takeLatest(types.SIGN_IN, signInSaga);
+}
+
+export function* watchSignOutSaga() {
+  yield takeLatest(types.SIGN_OUT_REQUEST, signOutSaga);
+}
+
+// index.ts（rootSaga）
+// 動態 fork watcher.ts 中所有匯出的 generator function
+```
+
+新增 Saga 只需在 `watcher.ts` 新增並匯出 watcher function，`rootSaga` 會自動 fork。
+
+---
+
+## 型別安全的 Redux Hooks
+
+```typescript
+// 使用型別安全的 hooks（src/navigation/store/hooks.ts）
 import { useAppDispatch, useAppSelector } from '@/navigation/store/hooks';
 
 const dispatch = useAppDispatch();
 const isAuth = useAppSelector(state => state.auth.isAuth);
+const message = useAppSelector(state => state.auth.message);
+const isSigningIn = useAppSelector(state =>
+  state.fetching.pendingActionTypes.includes('SIGN_IN')
+);
 ```
 
 ### 路徑別名（tsconfig paths）
 
 ```typescript
-// tsconfig.json 設定
 "paths": {
   "@/*":           ["src/*"],
   "@components/*": ["src/components/*"],
@@ -282,47 +451,53 @@ const isAuth = useAppSelector(state => state.auth.isAuth);
 - State 變化差異（diff）
 - 時間旅行除錯
 
-詳細說明請參閱 [docs/expo-redux-devtools.md](./docs/expo-redux-devtools.md)
-
 ---
 
 ## E2E 測試（Maestro）
 
-### 測試流程概覽
+### 測試流程
 
 ```
 e2e/mobile/
 ├── flows/
-│   ├── smoke.yaml           # 完整 Smoke 測試（login + logout）
+│   ├── smoke.yaml           # 依序執行 auth/login.yaml → auth/logout.yaml
 │   └── auth/
 │       ├── login.yaml       # 登入流程
 │       └── logout.yaml      # 登出流程
 └── .env.example             # 環境變數範本
 ```
 
-### 本地執行
+**login.yaml 步驟（實際）：**
 
-1. 安裝 Maestro：
+1. `launchApp: clearState: true`
+2. tap `go-to-login-button`
+3. tap `username-input`，inputText `${TEST_USERNAME}`
+4. tap `password-input`，inputText `${TEST_PASSWORD}`
+5. tap `login-button`
+6. assertVisible `home-welcome-title`
+
+**logout.yaml 步驟（實際）：**
+
+1. tap `logout-button`
+2. assertVisible `go-to-login-button`
+
+### testID 規範
+
+| testID | 元件 | 位置 |
+|--------|------|------|
+| `go-to-login-button` | Pressable | PublicScreen |
+| `username-input` | TextInput | LoginScreen |
+| `password-input` | TextInput | LoginScreen |
+| `login-button` | Pressable | LoginScreen |
+| `login-error-message` | View | LoginScreen（有錯誤訊息時顯示） |
+| `home-welcome-title` | ThemedText | HomeScreen |
+| `logout-button` | Pressable | HomeScreen |
+
+### 本地執行
 
 ```bash
 curl -Ls "https://get.maestro.mobile.dev" | bash
-```
 
-2. 建立 `.env` 並設定變數：
-
-```bash
-cp e2e/mobile/.env.example e2e/mobile/.env
-```
-
-```
-APP_ID=com.yourcompany.yourapp
-TEST_USERNAME=demo
-TEST_PASSWORD=password
-```
-
-3. 啟動應用程式（iOS 模擬器或 Android 模擬器），然後執行：
-
-```bash
 maestro test e2e/mobile/flows/smoke.yaml \
   --env APP_ID=com.yourcompany.yourapp \
   --env TEST_USERNAME=demo \
@@ -331,15 +506,26 @@ maestro test e2e/mobile/flows/smoke.yaml \
 
 ### CI（GitHub Actions）
 
-`.github/workflows/e2e-mobile.yml` 定義三個 Job：
+`.github/workflows/e2e-mobile.yml` — 觸發條件：push / PR 到 `main` 或 `master`，以及 `workflow_dispatch`。
 
-| Job | Runner | 說明 |
+| Job | Runner | 條件 |
 |-----|--------|------|
-| `setup` | ubuntu-latest | 檢查 `package.json` 是否存在，輸出 `has_package` |
-| `e2e-android` | ubuntu-latest + KVM | EAS 建置 APK → 啟動 Android 模擬器 → Maestro |
-| `e2e-ios` | macos-latest | EAS 建置 Simulator Build → 啟動 iOS 模擬器 → Maestro |
+| `setup` | ubuntu-latest | 無條件執行，輸出 `has_package` |
+| `e2e-android` | ubuntu-latest | `has_package == 'true'` |
+| `e2e-ios` | macos-latest | `has_package == 'true'` |
 
-`setup` job 的輸出 `has_package` 控制 E2E jobs 是否執行，讓骨架 repo 本身（無 `package.json`）可以安全地跑 CI 而不會失敗。
+`setup` job 檢查根目錄是否有 `package.json`，讓骨架 repo 本身（無 `package.json`）可以安全地跑 CI。
+
+**Android job：**
+- Node 22，`yarn install --frozen-lockfile`
+- EAS Build Android，profile `e2e`，產出 APK
+- 啟用 KVM，Android Emulator（API Level 34，google_apis，x86_64）
+- `adb install`，`maestro test`，測試結果以 JUnit XML 上傳（retention 30 天）
+
+**iOS job：**
+- EAS Build iOS，profile `e2e`，產出 Simulator `.app`（tar.gz）
+- 優先選 iPhone 16，退而選 iPhone 15
+- `xcrun simctl install`，`maestro test`，測試結果以 JUnit XML 上傳
 
 **所需 GitHub Secrets / Variables：**
 
@@ -348,22 +534,8 @@ maestro test e2e/mobile/flows/smoke.yaml \
 | Secret | `EXPO_TOKEN` | EAS 認證 token |
 | Secret | `TEST_USERNAME` | E2E 測試帳號 |
 | Secret | `TEST_PASSWORD` | E2E 測試密碼 |
-| Variable | `ANDROID_APP_ID` | Android App ID（如 `com.yourcompany.app`） |
-| Variable | `IOS_APP_ID` | iOS Bundle ID（如 `com.yourcompany.app`） |
-
-### testID 規範
-
-所有可互動元件都已加上 `testID`，供 Maestro 識別：
-
-| testID | 位置 |
-|--------|------|
-| `go-to-login-button` | PublicScreen |
-| `username-input` | LoginScreen |
-| `password-input` | LoginScreen |
-| `login-button` | LoginScreen |
-| `login-error-message` | LoginScreen |
-| `home-welcome-title` | HomeScreen |
-| `logout-button` | HomeScreen |
+| Variable | `ANDROID_APP_ID` | 傳入 Maestro `--env APP_ID` |
+| Variable | `IOS_APP_ID` | 傳入 Maestro `--env APP_ID` |
 
 ---
 
