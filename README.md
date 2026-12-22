@@ -461,7 +461,7 @@ const isSigningIn = useAppSelector(state =>
 
 **已由初始化腳本完成：**
 
-- 保留 `e2e/mobile/flows/`（`smoke.yaml`、`auth/login.yaml`、`auth/logout.yaml`）
+- 保留 `e2e/mobile/flows/`（`smoke.yaml`、`regression.yaml` 及 `auth/`、`home/`、`navigation/` 內的子流程）
 - 保留 `.github/workflows/e2e-mobile.yml`
 - 複製 `eas.json`
 - 將 `e2e/mobile/.env.example` 複製為 `e2e/mobile/.env`（已列入 `.gitignore`，不會被提交）
@@ -504,11 +504,20 @@ const isSigningIn = useAppSelector(state =>
 e2e/mobile/
 ├── flows/
 │   ├── smoke.yaml           # 依序執行 auth/login.yaml → auth/logout.yaml
-│   └── auth/
-│       ├── login.yaml       # 登入流程
-│       └── logout.yaml      # 登出流程
+│   ├── regression.yaml      # 依序執行 login-error、session-persist、user-info、tabs
+│   ├── auth/
+│   │   ├── login.yaml       # 登入流程
+│   │   ├── logout.yaml      # 登出流程
+│   │   ├── login-error.yaml # 登入失敗顯示錯誤訊息
+│   │   └── session-persist.yaml  # 登入後重啟 App 仍保持登入
+│   ├── home/
+│   │   └── user-info.yaml   # 登入後顯示使用者資訊
+│   └── navigation/
+│       └── tabs.yaml        # Home / Explore 分頁切換
 └── .env.example             # 環境變數範本
 ```
+
+`smoke.yaml` 與 `regression.yaml` 位於 `flows/` 根目錄，其餘為被它們引用的子流程。CI 的 `maestro test e2e/mobile/flows` 以目錄為目標；Maestro 文件的 workspace 設定說明 `flows` 預設為 `*`（僅根目錄的 YAML），本專案未提供 `config.yaml`，以文件預設值為前提，只有這兩個根目錄檔案會被執行。
 
 **login.yaml 步驟（實際）：**
 
@@ -524,6 +533,41 @@ e2e/mobile/
 1. tap `logout-button`
 2. assertVisible `go-to-login-button`
 
+**login-error.yaml 步驟：**
+
+1. `launchApp: clearState: true`
+2. tap `go-to-login-button`
+3. 輸入固定的無效帳密（`invalid-user` / `invalid-password`）
+4. tap `login-button`
+5. assertVisible `login-error-message`（只檢查元件存在，不比對訊息文字）
+
+**session-persist.yaml 步驟：**
+
+1. 執行 `login.yaml`
+2. `launchApp: clearState: false`（Maestro 文件：不帶參數的 `launchApp` 會先停止執行中的 App 再重新啟動）
+3. assertVisible `home-welcome-title`
+
+**user-info.yaml 步驟：**
+
+1. 執行 `auth/login.yaml`
+2. assertVisible `home-user-info`（`HomeScreen` 在 `user.id` 存在時才渲染）
+
+**tabs.yaml 步驟：**
+
+1. 執行 `auth/login.yaml`
+2. tap `tab-explore`，assertVisible `explore-title`
+3. tap `tab-home`，assertVisible `home-welcome-title`
+
+### 尚未涵蓋的功能
+
+| 功能 | 原因 |
+|------|------|
+| 空欄位驗證（`Alert.alert`） | Maestro 文件未說明如何斷言原生 Alert 文字 |
+| 登入中的載入畫面 | 載入時間取決於 `loginApi`，mock 為 1 秒，換成實際 API 後無法穩定斷言 |
+| `NotFound` 畫面 | 目前沒有確認可到達該畫面的操作路徑 |
+| Deep link（`helloworld://`） | `linking` 僅設定 `prefixes`，未確認路由對應 |
+| 登出後 `authToken` 是否自 SecureStore 刪除 | 無法由畫面斷言 |
+
 ### testID 規範
 
 | testID | 元件 | 位置 |
@@ -535,6 +579,10 @@ e2e/mobile/
 | `login-error-message` | View | LoginScreen（有錯誤訊息時顯示） |
 | `home-welcome-title` | ThemedText | HomeScreen |
 | `logout-button` | Pressable | HomeScreen |
+| `home-user-info` | ThemedView | HomeScreen（`user.id` 存在時顯示） |
+| `explore-title` | ThemedText | ExploreScreen |
+| `tab-home` | HapticTab | 底部 Tab（Home） |
+| `tab-explore` | HapticTab | 底部 Tab（Explore） |
 
 ### 本地執行
 
@@ -542,6 +590,11 @@ e2e/mobile/
 curl -Ls "https://get.maestro.mobile.dev" | bash
 
 maestro test e2e/mobile/flows/smoke.yaml \
+  --env APP_ID=com.yourcompany.yourapp \
+  --env TEST_USERNAME=demo \
+  --env TEST_PASSWORD=password
+
+maestro test e2e/mobile/flows/regression.yaml \
   --env APP_ID=com.yourcompany.yourapp \
   --env TEST_USERNAME=demo \
   --env TEST_PASSWORD=password

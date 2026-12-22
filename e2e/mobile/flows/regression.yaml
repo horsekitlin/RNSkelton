@@ -1,0 +1,6 @@
+appId: ${APP_ID}
+---
+- runFlow: auth/login-error.yaml
+- runFlow: auth/session-persist.yaml
+- runFlow: home/user-info.yaml
+- runFlow: navigation/tabs.yaml
