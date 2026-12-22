@@ -1,0 +1,6 @@
+appId: ${APP_ID}
+---
+- runFlow: ../auth/login.yaml
+
+- assertVisible:
+    id: "home-user-info"

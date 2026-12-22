@@ -36,6 +36,7 @@ function HomeTabs() {
         name="Home"
         component={Home}
         options={{
+          tabBarButton: (props) => <HapticTab {...props} testID="tab-home" />,
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
         }}
       />
@@ -43,6 +44,7 @@ function HomeTabs() {
         name="Explore"
         component={Explore}
         options={{
+          tabBarButton: (props) => <HapticTab {...props} testID="tab-explore" />,
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
         }}
       />

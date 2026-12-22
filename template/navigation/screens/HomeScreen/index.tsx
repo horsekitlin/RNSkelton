@@ -33,7 +33,7 @@ export default function Home() {
       <ThemedView style={styles.userContainer}>
         <ThemedText type="subtitle">使用者資訊</ThemedText>
         {user?.id && (
-          <ThemedView style={styles.userInfo}>
+          <ThemedView testID="home-user-info" style={styles.userInfo}>
             <ThemedText>ID: {user.id}</ThemedText>
             <ThemedText>名稱: {user.name}</ThemedText>
           </ThemedView>
