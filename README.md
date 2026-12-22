@@ -455,6 +455,49 @@ const isSigningIn = useAppSelector(state =>
 
 ## E2E 測試（Maestro）
 
+### 初始化後的 E2E 步驟
+
+`init_project.sh` 不會刪除 `e2e/` 與 `.github/`，初始化後兩者都保留在專案根目錄，並已複製 `eas.json`（含 `e2e` build profile）。`template/` 內的畫面已帶有流程所需的 `testID`，會一併複製到 `src/`。
+
+**已由初始化腳本完成：**
+
+- 保留 `e2e/mobile/flows/`（`smoke.yaml`、`auth/login.yaml`、`auth/logout.yaml`）
+- 保留 `.github/workflows/e2e-mobile.yml`
+- 複製 `eas.json`
+- 將 `e2e/mobile/.env.example` 複製為 `e2e/mobile/.env`（已列入 `.gitignore`，不會被提交）
+
+**需自行完成 — 本地執行：**
+
+1. 填入 `e2e/mobile/.env`：`APP_ID`（與 `android.package` / `ios.bundleIdentifier` 一致）、`TEST_USERNAME`、`TEST_PASSWORD`
+2. 安裝 Maestro（初始化腳本不會安裝）：
+
+   ```bash
+   curl -Ls "https://get.maestro.mobile.dev" | bash
+   ```
+
+3. 將 App 安裝到 iOS 或 Android 模擬器（流程以 `launchApp` 啟動 `APP_ID` 指定的 App）
+4. 執行測試：
+
+   ```bash
+   maestro test e2e/mobile/flows/smoke.yaml \
+     --env APP_ID=com.yourcompany.yourapp \
+     --env TEST_USERNAME=demo \
+     --env TEST_PASSWORD=password
+   ```
+
+**需自行完成 — CI（GitHub Actions）：**
+
+1. 在 `app.json` 設定 `ios.bundleIdentifier`、`android.package`
+2. 執行 `eas init`，產生 `extra.eas.projectId`
+3. 設定 GitHub Secrets：`EXPO_TOKEN`、`TEST_USERNAME`、`TEST_PASSWORD`
+4. 設定 GitHub Variables：`ANDROID_APP_ID`、`IOS_APP_ID`
+5. 提交 `yarn.lock`（workflow 以 `yarn install --frozen-lockfile` 安裝套件）
+6. push 或對 `main` / `master` 開 PR，或手動執行 `workflow_dispatch`
+
+**替換 `loginApi` 後：**
+
+`.env.example` 預設的 `demo` / `password` 對應 `authSagas.ts` 中的 mock `loginApi`。改接實際 API 後，需將 `e2e/mobile/.env` 與 GitHub Secrets（`TEST_USERNAME`、`TEST_PASSWORD`）改為實際可登入的測試帳號。
+
 ### 測試流程
 
 ```
