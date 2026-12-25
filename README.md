@@ -57,7 +57,7 @@ chmod +x lastest/init_project.sh lastest/add_packages.sh
 1. `npx create-expo-app YourProjectName --example with-react-navigation`
 2. 移除 `node_modules`、`package-lock.json`，以 `yarn install` 重裝
 3. 建立 `src/`，將 `template/` 所有檔案複製進去
-4. 複製 `lastest/tsconfig.json`、`lastest/metro.config.js`、`lastest/eas.json` 到根目錄
+4. 複製 `lastest/tsconfig.json`、`lastest/eas.json` 到根目錄
 5. 執行 `add_packages.sh` 安裝所有套件
 6. 將 `YourProjectName/` 內容提升到當前目錄
 7. 刪除 `lastest/`、`template/`、`README.md`、`docs/`、`CHANGELOG.md`
@@ -692,10 +692,6 @@ maestro test e2e/mobile/flows/regression.yaml \
 | `expo-web-browser` | 外部瀏覽器 |
 | `expo-image` | 高效圖片元件 |
 | `expo-linking` | Deep link 支援 |
-| `yup` | Schema 驗證 |
-| `color` | 顏色處理 |
-| `react-native-modal` | Modal 元件（New Architecture 相容） |
-| `react-native-config` | 環境變數管理 |
 
 ---
 
