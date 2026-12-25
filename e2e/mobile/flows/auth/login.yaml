@@ -1,0 +1,21 @@
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+
+- tapOn:
+    id: "go-to-login-button"
+
+- tapOn:
+    id: "username-input"
+- inputText: "${TEST_USERNAME}"
+
+- tapOn:
+    id: "password-input"
+- inputText: "${TEST_PASSWORD}"
+
+- tapOn:
+    id: "login-button"
+
+- assertVisible:
+    id: "home-welcome-title"

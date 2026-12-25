@@ -1,0 +1,186 @@
+name: E2E Mobile Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  setup:
+    name: Check project
+    runs-on: ubuntu-latest
+    outputs:
+      has_package: ${{ steps.check.outputs.has_package }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for package.json
+        id: check
+        run: |
+          if [ -f package.json ]; then
+            echo "has_package=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_package=false" >> $GITHUB_OUTPUT
+          fi
+
+  e2e-android:
+    name: E2E Tests - Android
+    needs: setup
+    if: needs.setup.outputs.has_package == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build Android APK via EAS
+        run: |
+          BUILD_URL=$(eas build \
+            --platform android \
+            --profile e2e \
+            --non-interactive \
+            --json \
+            --no-wait=false \
+            | jq -r '.[0].artifacts.buildUrl')
+          echo "ANDROID_BUILD_URL=${BUILD_URL}" >> $GITHUB_ENV
+
+      - name: Download APK
+        run: curl -L "${{ env.ANDROID_BUILD_URL }}" -o app.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "${HOME}/.maestro/bin" >> $GITHUB_PATH
+
+      - name: Run E2E tests on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install app.apk
+            maestro test e2e/mobile/flows \
+              --format junit \
+              --output e2e-results-android.xml \
+              --env APP_ID=${{ vars.ANDROID_APP_ID }} \
+              --env TEST_USERNAME=${{ secrets.TEST_USERNAME }} \
+              --env TEST_PASSWORD=${{ secrets.TEST_PASSWORD }}
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-results-android
+          path: e2e-results-android.xml
+          retention-days: 30
+
+      - name: Report test results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: E2E Tests - Android
+          path: e2e-results-android.xml
+          reporter: java-junit
+          fail-on-error: true
+
+  e2e-ios:
+    name: E2E Tests - iOS
+    needs: setup
+    if: needs.setup.outputs.has_package == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build iOS Simulator app via EAS
+        run: |
+          BUILD_URL=$(eas build \
+            --platform ios \
+            --profile e2e \
+            --non-interactive \
+            --json \
+            --no-wait=false \
+            | jq -r '.[0].artifacts.buildUrl')
+          echo "IOS_BUILD_URL=${BUILD_URL}" >> $GITHUB_ENV
+
+      - name: Download and extract iOS app
+        run: |
+          curl -L "${{ env.IOS_BUILD_URL }}" -o app.tar.gz
+          mkdir -p ios-build
+          tar -xzf app.tar.gz -C ios-build
+
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "${HOME}/.maestro/bin" >> $GITHUB_PATH
+
+      - name: Boot iOS Simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '.devices | to_entries[] | .value[] | select(.name | startswith("iPhone 16")) | .udid' \
+            | head -1)
+          if [ -z "$UDID" ]; then
+            UDID=$(xcrun simctl list devices available -j \
+              | jq -r '.devices | to_entries[] | .value[] | select(.name | startswith("iPhone 15")) | .udid' \
+              | head -1)
+          fi
+          xcrun simctl boot "$UDID"
+          echo "SIMULATOR_UDID=$UDID" >> $GITHUB_ENV
+
+      - name: Install app on simulator
+        run: xcrun simctl install "${{ env.SIMULATOR_UDID }}" ios-build/*.app
+
+      - name: Run E2E tests on iOS
+        run: |
+          maestro test e2e/mobile/flows \
+            --format junit \
+            --output e2e-results-ios.xml \
+            --env APP_ID=${{ vars.IOS_APP_ID }} \
+            --env TEST_USERNAME=${{ secrets.TEST_USERNAME }} \
+            --env TEST_PASSWORD=${{ secrets.TEST_PASSWORD }}
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-results-ios
+          path: e2e-results-ios.xml
+          retention-days: 30
+
+      - name: Report test results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: E2E Tests - iOS
+          path: e2e-results-ios.xml
+          reporter: java-junit
+          fail-on-error: true

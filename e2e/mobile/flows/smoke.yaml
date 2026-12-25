@@ -1,0 +1,4 @@
+appId: ${APP_ID}
+---
+- runFlow: auth/login.yaml
+- runFlow: auth/logout.yaml

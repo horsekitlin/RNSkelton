@@ -62,3 +62,6 @@ ios/vendor/bundle
 appcenter-config.json
 AppCenter-Config.plist
 GoogleService-Info.plist
+
+# E2E test credentials
+e2e/mobile/.env
