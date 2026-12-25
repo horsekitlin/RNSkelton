@@ -478,7 +478,6 @@ const isSigningIn = useAppSelector(state =>
   "@store/*":      ["src/navigation/store/*"],
   "@screens/*":    ["src/navigation/screens/*"],
   "@assets/*":     ["src/assets/*"],
-  "@hooks/*":      ["src/hooks/*"],
   "@constants/*":  ["src/constants/*"]
 }
 ```
