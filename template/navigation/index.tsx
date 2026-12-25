@@ -1,7 +1,9 @@
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Platform, ActivityIndicator, View, StyleSheet } from 'react-native';
+import { createNativeStackNavigator, type NativeStackHeaderProps } from '@react-navigation/native-stack';
+import * as Haptics from 'expo-haptics';
+import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, useTheme, type MD2Theme } from 'react-native-paper';
+import { createMaterialBottomTabNavigator } from 'react-native-paper/react-navigation';
 import { useAppSelector } from './store/hooks';
 import types from './store/constants/actionTypes';
 
@@ -11,52 +13,52 @@ import NotFound from './screens/NotFoundScreen';
 import PublicScreen from './screens/PublicScreen';
 import LoginScreen from './screens/LoginScreen';
 
-import { HapticTab } from '@/components/HapticTab';
-import { IconSymbol } from '@/components/ui/IconSymbol';
-import TabBarBackground from '@/components/ui/TabBarBackground';
+import { AppHeader } from '@/components/AppHeader';
 
-const Tab = createBottomTabNavigator();
+const Tab = createMaterialBottomTabNavigator();
+
+function handleTabPress() {
+  if (process.env.EXPO_OS === 'ios') {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }
+}
 
 function HomeTabs() {
+  const { colors } = useTheme<MD2Theme>();
+
   return (
     <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarButton: HapticTab,
-        tabBarBackground: TabBarBackground,
-        tabBarStyle: Platform.select({
-          ios: {
-            position: 'absolute' as const,
-          },
-          default: {},
-        }),
-      }}
+      activeColor={colors.primary}
+      inactiveColor={colors.placeholder}
+      barStyle={{ backgroundColor: colors.surface }}
+      screenListeners={{ tabPress: handleTabPress }}
     >
       <Tab.Screen
         name="Home"
         component={Home}
-        options={{
-          tabBarButton: (props) => <HapticTab {...props} testID="tab-home" />,
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
-        }}
+        options={{ tabBarIcon: 'home', tabBarButtonTestID: 'tab-home' }}
       />
       <Tab.Screen
         name="Explore"
         component={Explore}
-        options={{
-          tabBarButton: (props) => <HapticTab {...props} testID="tab-explore" />,
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
-        }}
+        options={{ tabBarIcon: 'send', tabBarButtonTestID: 'tab-explore' }}
       />
     </Tab.Navigator>
   );
 }
 
+function StackHeader({ navigation, options, route, back }: NativeStackHeaderProps) {
+  return <AppHeader title={options.title ?? route.name} onBack={back ? navigation.goBack : undefined} />;
+}
+
 const Stack = createNativeStackNavigator();
 
-function LoadingScreen() {
+// 覆蓋在目前堆疊上方而非取代它，登入失敗後才能停留在原本的畫面
+function LoadingOverlay() {
+  const { colors } = useTheme<MD2Theme>();
+
   return (
-    <View style={styles.loadingContainer}>
+    <View style={[styles.loadingOverlay, { backgroundColor: colors.background }]}>
       <ActivityIndicator size="large" />
     </View>
   );
@@ -64,12 +66,12 @@ function LoadingScreen() {
 
 function AuthenticatedStack() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="HomeTabs" component={HomeTabs} />
+    <Stack.Navigator screenOptions={{ header: StackHeader }}>
+      <Stack.Screen name="HomeTabs" component={HomeTabs} options={{ headerShown: false }} />
       <Stack.Screen
         name="NotFound"
         component={NotFound}
-        options={{ title: '404', headerShown: true }}
+        options={{ title: '404' }}
       />
     </Stack.Navigator>
   );
@@ -77,16 +79,16 @@ function AuthenticatedStack() {
 
 function PublicStack() {
   return (
-    <Stack.Navigator>
+    <Stack.Navigator screenOptions={{ header: StackHeader }}>
       <Stack.Screen
         name="Public"
         component={PublicScreen}
-        options={{ headerShown: true, title: 'Public' }}
+        options={{ title: 'Public' }}
       />
       <Stack.Screen
         name="Login"
         component={LoginScreen}
-        options={{ headerShown: true, title: 'Login' }}
+        options={{ title: 'Login' }}
       />
     </Stack.Navigator>
   );
@@ -98,35 +100,23 @@ export function Navigation(props: any) {
     state.fetching.pendingActionTypes.includes(types.SIGN_IN),
   );
 
-  if (isLoading) {
-    return (
-      <NavigationContainer {...props}>
-        <LoadingScreen />
-      </NavigationContainer>
-    );
-  }
-
-  if (isAuth) {
-    return (
-      <NavigationContainer {...props}>
-        <AuthenticatedStack />
-      </NavigationContainer>
-    );
-  }
-
   return (
     <NavigationContainer {...props}>
-      <PublicStack />
+      {isAuth ? <AuthenticatedStack /> : <PublicStack />}
+      {isLoading && <LoadingOverlay />}
     </NavigationContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fff',
   },
 });
 

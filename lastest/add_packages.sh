@@ -35,6 +35,9 @@ npx expo install expo-haptics expo-web-browser expo-image expo-linking
 echo "新增其他套件..."
 yarn add yup@^1.7.1 color@^5.0.3 react-native-modal@^13.0.1 react-native-config@^1.7.2
 
+echo "安裝 React Native Paper（MD2 主題，對齊 web 的 MUI；6.x 尚為 beta，勿升級）..."
+yarn add react-native-paper@^5.15.5
+
 echo "使用 expo install 安裝 React Native 相關套件（確保版本相容）..."
 npx expo install react-native-safe-area-context react-native-svg
 

@@ -1,111 +1,91 @@
 import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { List, Text } from 'react-native-paper';
 
-import { Collapsible } from '@/components/Collapsible';
 import { ExternalLink } from '@/components/ExternalLink';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
-import { IconSymbol } from '@/components/ui/IconSymbol';
+import { Screen } from '@/components/Screen';
+import { spacing } from '@/constants/tokens';
 
 export default function Explore() {
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#D0D0D0', dark: '#353636' }}
-      headerImage={
-        <IconSymbol
-          size={310}
-          color="#808080"
-          name="chevron.left.forwardslash.chevron.right"
-          style={styles.headerImage}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText testID="explore-title" type="title">Explore</ThemedText>
-      </ThemedView>
-      <ThemedText>This app includes example code to help you get started.</ThemedText>
-      <Collapsible title="React Navigation">
-        <ThemedText>
-          This app has two screens:{' '}
-          <ThemedText type="defaultSemiBold">src/navigation/screens/Home.tsx</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">src/navigation/screens/Explore.tsx</ThemedText>
-        </ThemedText>
-        <ThemedText>
-          The entry point file in{' '}
-          <ThemedText type="defaultSemiBold">src/navigation/index.tsx</ThemedText> sets up the tab
-          navigator.
-        </ThemedText>
-        <ExternalLink href="https://reactnavigation.org/docs/getting-started">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Android, iOS, and web support">
-        <ThemedText>
-          You can open this project on Android, iOS, and the web. To open the web version, press{' '}
-          <ThemedText type="defaultSemiBold">w</ThemedText> in the terminal running this project.
-        </ThemedText>
-      </Collapsible>
-      <Collapsible title="Images">
-        <ThemedText>
-          For static images, you can use the <ThemedText type="defaultSemiBold">@2x</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">@3x</ThemedText> suffixes to provide files for
-          different screen densities
-        </ThemedText>
-        <Image source={require('@/assets/images/react-logo.png')} style={{ alignSelf: 'center' }} />
-        <ExternalLink href="https://reactnative.dev/docs/images">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Custom fonts">
-        <ThemedText>
-          Open <ThemedText type="defaultSemiBold">app/_layout.tsx</ThemedText> to see how to load{' '}
-          <ThemedText style={{ fontFamily: 'SpaceMono' }}>
-            custom fonts such as this one.
-          </ThemedText>
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/versions/latest/sdk/font">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Light and dark mode components">
-        <ThemedText>
-          This template has light and dark mode support. The{' '}
-          <ThemedText type="defaultSemiBold">useColorScheme()</ThemedText> hook lets you inspect
-          what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Animations">
-        <ThemedText>
-          This template includes an example of an animated component. The{' '}
-          <ThemedText type="defaultSemiBold">components/HelloWave.tsx</ThemedText> component uses
-          the powerful <ThemedText type="defaultSemiBold">react-native-reanimated</ThemedText>{' '}
-          library to create a waving hand animation.
-        </ThemedText>
-        {Platform.select({
-          ios: (
-            <ThemedText>
-              The <ThemedText type="defaultSemiBold">components/ParallaxScrollView.tsx</ThemedText>{' '}
-              component provides a parallax effect for the header image.
-            </ThemedText>
-          ),
-        })}
-      </Collapsible>
-    </ParallaxScrollView>
+    <Screen title="Explore" titleTestID="explore-title">
+      <Text>This app includes example code to help you get started.</Text>
+      <List.Accordion title="React Navigation">
+        <View style={styles.section}>
+          <Text>
+            This app has two screens:{' '}
+            <Text style={styles.strong}>src/navigation/screens/Home.tsx</Text> and{' '}
+            <Text style={styles.strong}>src/navigation/screens/Explore.tsx</Text>
+          </Text>
+          <Text>
+            The entry point file in{' '}
+            <Text style={styles.strong}>src/navigation/index.tsx</Text> sets up the tab
+            navigator.
+          </Text>
+          <ExternalLink href="https://reactnavigation.org/docs/getting-started">Learn more</ExternalLink>
+        </View>
+      </List.Accordion>
+      <List.Accordion title="Android, iOS, and web support">
+        <View style={styles.section}>
+          <Text>
+            You can open this project on Android, iOS, and the web. To open the web version, press{' '}
+            <Text style={styles.strong}>w</Text> in the terminal running this project.
+          </Text>
+        </View>
+      </List.Accordion>
+      <List.Accordion title="Images">
+        <View style={styles.section}>
+          <Text>
+            For static images, you can use the <Text style={styles.strong}>@2x</Text> and{' '}
+            <Text style={styles.strong}>@3x</Text> suffixes to provide files for
+            different screen densities
+          </Text>
+          <Image source={require('@/assets/images/react-logo.png')} style={{ alignSelf: 'center' }} />
+          <ExternalLink href="https://reactnative.dev/docs/images">Learn more</ExternalLink>
+        </View>
+      </List.Accordion>
+      <List.Accordion title="Custom fonts">
+        <View style={styles.section}>
+          <Text>
+            Open <Text style={styles.strong}>app/_layout.tsx</Text> to see how to load{' '}
+            <Text style={{ fontFamily: 'SpaceMono' }}>
+              custom fonts such as this one.
+            </Text>
+          </Text>
+          <ExternalLink href="https://docs.expo.dev/versions/latest/sdk/font">Learn more</ExternalLink>
+        </View>
+      </List.Accordion>
+      <List.Accordion title="Light and dark mode components">
+        <View style={styles.section}>
+          <Text>
+            This template has light and dark mode support. The{' '}
+            <Text style={styles.strong}>useColorScheme()</Text> hook lets you inspect
+            what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
+          </Text>
+          <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">Learn more</ExternalLink>
+        </View>
+      </List.Accordion>
+      <List.Accordion title="Animations">
+        <View style={styles.section}>
+          <Text>
+            This template includes an example of an animated component. The{' '}
+            <Text style={styles.strong}>components/HelloWave.tsx</Text> component uses
+            the powerful <Text style={styles.strong}>react-native-reanimated</Text>{' '}
+            library to create a waving hand animation.
+          </Text>
+        </View>
+      </List.Accordion>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
+  section: {
+    paddingHorizontal: spacing(2),
+    paddingBottom: spacing(2),
+    gap: spacing(1),
   },
-  titleContainer: {
-    flexDirection: 'row',
-    gap: 8,
+  strong: {
+    fontWeight: '600',
   },
 });

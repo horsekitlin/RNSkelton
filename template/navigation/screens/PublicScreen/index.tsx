@@ -1,9 +1,12 @@
-import { Text } from '@react-navigation/elements';
 import { useNavigation } from '@react-navigation/native';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Button, Text, useTheme, type MD2Theme } from 'react-native-paper';
+
+import { spacing, typography } from '@/constants/tokens';
 
 export default function PublicScreen() {
   const navigation = useNavigation();
+  const { colors } = useTheme<MD2Theme>();
 
   const handleGoToLogin = () => {
     navigation.navigate('Login' as never);
@@ -11,21 +14,14 @@ export default function PublicScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>公開頁面</Text>
-      <Text style={styles.description}>
+      <Text style={typography.h5}>公開頁面</Text>
+      <Text style={[typography.body1, styles.description, { color: colors.placeholder }]}>
         這是一個公開頁面，所有人都可以訪問。
       </Text>
-      
-      <Pressable
-        testID="go-to-login-button"
-        style={({ pressed }) => [
-          styles.button,
-          pressed && styles.buttonPressed
-        ]}
-        onPress={handleGoToLogin}
-      >
-        <Text style={styles.buttonText}>前往登入</Text>
-      </Pressable>
+
+      <Button testID="go-to-login-button" mode="contained" onPress={handleGoToLogin}>
+        前往登入
+      </Button>
     </View>
   );
 }
@@ -35,41 +31,10 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
-    gap: 16,
-    backgroundColor: '#f5f5f5',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 8,
+    padding: spacing(2),
+    gap: spacing(2),
   },
   description: {
-    fontSize: 16,
     textAlign: 'center',
-    color: '#666',
-    marginBottom: 16,
-  },
-  button: {
-    backgroundColor: '#007AFF',
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 8,
-    minWidth: 200,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  buttonPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.98 }],
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
   },
 });

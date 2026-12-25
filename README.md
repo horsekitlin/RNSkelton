@@ -1,13 +1,14 @@
 # React Native Expo Skeleton
 
-基於 Expo SDK 53 與 React Navigation 的 React Native 專案骨架，整合 Redux、Redux Saga、redux-persist、TypeScript 及 Maestro E2E 測試。
+基於 Expo 與 React Navigation 的 React Native 專案骨架，整合 React Native Paper（Material Design 2）、Redux、Redux Saga、redux-persist、TypeScript 及 Maestro E2E 測試。
 
 ## 技術棧
 
 | 類別 | 套件 |
 |------|------|
-| 框架 | [Expo SDK 53](https://docs.expo.dev/) + React Native New Architecture |
-| 路由 | [React Navigation](https://reactnavigation.org/)（Native Stack + Bottom Tabs） |
+| 框架 | [Expo](https://docs.expo.dev/) + React Native New Architecture |
+| UI | [React Native Paper 5.x](https://oss.callstack.com/react-native-paper/)（MD2 主題）+ 共用 design tokens |
+| 路由 | [React Navigation](https://reactnavigation.org/)（Native Stack）+ Paper Material Bottom Tabs |
 | 狀態管理 | [Redux](https://redux.js.org/) + [Redux Saga](https://redux-saga.js.org/) + [redux-persist](https://github.com/rt2zz/redux-persist) |
 | 安全儲存 | [expo-secure-store](https://docs.expo.dev/versions/latest/sdk/securestore/)（JWT token） |
 | 除錯工具 | [redux-devtools-expo-dev-plugin](https://github.com/expo/dev-plugins/tree/main/packages/redux-devtools) |
@@ -21,11 +22,12 @@
 
 | 項目 | 狀態 | 說明 |
 |------|------|------|
+| UI 元件與主題 | 完成 | React Native Paper 5.x（MD2），顏色與字級取自 MUI 預設值 |
 | Redux Store 架構 | 完成 | `legacy_createStore` + `redux-persist` + DevTools |
 | 條件式路由 | 完成 | 依 `isAuth` 與 `isLoading` 切換導航堆疊 |
 | Token 安全儲存 | 完成 | `expo-secure-store`，key 為 `authToken` |
 | Fetching 狀態追蹤 | 完成 | `fetchingMiddleware` 自動追蹤非同步 action |
-| Maestro E2E 流程 | 完成 | login + logout 兩個流程 |
+| Maestro E2E 流程 | 已撰寫，未實際執行 | `smoke.yaml` 與 `regression.yaml`，見[已知問題](#已知問題) |
 | GitHub Actions CI | 完成 | Android（KVM）+ iOS（Simulator）兩個 job |
 | `loginApi` | **需替換** | 目前為 mock，只接受 `demo` / `password` |
 
@@ -37,6 +39,8 @@
 
 - Node.js 22+（`init_project.sh` 會在啟動時檢查版本）
 - EAS CLI：`npm install -g eas-cli`
+
+> Expo SDK 版本未固定，由 `create-expo-app --example with-react-navigation` 當下提供的 example 決定。2026-12-26 實際初始化的結果為 `expo` 57.0.34、`react-native` 0.86.3。
 
 ### 初始化新專案
 
@@ -161,21 +165,13 @@ src/
 │   ├── fonts/SpaceMono-Regular.ttf
 │   └── images/
 ├── components/
-│   ├── Collapsible.tsx
-│   ├── ExternalLink.tsx
-│   ├── HapticTab.tsx
+│   ├── AppHeader.tsx                # Paper Appbar 頁首
+│   ├── ExternalLink.tsx             # 以 Paper Button 開啟外部連結
 │   ├── HelloWave.tsx
-│   ├── ParallaxScrollView.tsx
-│   ├── ThemedText.tsx
-│   ├── ThemedView.tsx
-│   └── ui/
-│       ├── IconSymbol.tsx
-│       └── TabBarBackground.tsx
+│   └── Screen.tsx                   # 頁首 + 可捲動內容的版型
 ├── constants/
-│   └── Colors.ts
-├── hooks/
-│   ├── useColorScheme.ts
-│   └── useThemeColor.ts
+│   ├── tokens.ts                    # 與 web 共用的 design tokens
+│   └── theme.ts                     # Paper 與 React Navigation 主題
 └── navigation/
     ├── index.tsx                    # 根導航（條件式路由）
     ├── screens/
@@ -214,12 +210,55 @@ src/
 ```
 <Provider store={store}>
   <PersistGate loading={null} persistor={persistor}>
-    <Navigation theme={...} linking={{ prefixes: ['helloworld://'] }} />
+    <PaperProvider theme={paperThemes[colorMode]}>
+      <Navigation theme={navigationThemes[colorMode]} linking={{ prefixes: ['helloworld://'] }} />
+    </PaperProvider>
   </PersistGate>
 </Provider>
 ```
 
 - 字型（SpaceMono）載入前回傳 `null`，SplashScreen 在 Navigation `onReady` 後隱藏。
+- `colorMode` 依 `useColorScheme()` 為 `light` 或 `dark`。
+
+### UI 主題與 design tokens
+
+```
+constants/tokens.ts（顏色、間距、圓角、字級，不依賴任何框架）
+ └─ constants/theme.ts
+     ├─ paperThemes       MD2LightTheme / MD2DarkTheme 覆寫顏色與圓角
+     └─ navigationThemes  React Navigation 的 DefaultTheme / DarkTheme 覆寫顏色
+```
+
+`tokens.ts` 的數值取自 `@mui/material` 9.6.0 `createTheme()` 預設值，字級與字距已由 `rem` / `em` 換算為數字。web 端若自訂了 MUI theme，需同步修改 `tokens.ts`。
+
+web 端使用方式（本 repo 不含 web 程式碼，以下為示意）：
+
+```typescript
+import { colorTokens, radius } from './tokens';
+
+createTheme({
+  palette: {
+    primary: { main: colorTokens.light.primary },
+    secondary: { main: colorTokens.light.secondary },
+    error: { main: colorTokens.light.error },
+  },
+  shape: { borderRadius: radius },
+});
+```
+
+使用慣例：
+
+- 顏色由 `useTheme<MD2Theme>()` 取得，不在畫面中寫死色碼。
+- 間距用 `spacing(n)`（`n * 8`），字級用 `typography.h5`、`typography.body1` 等。
+
+與 MUI web 的已知差異：
+
+- 字型使用系統字型，未載入 Roboto。
+- Paper 圖示使用 MaterialCommunityIcons，與 `@mui/icons-material` 的 Material Icons 不同。
+- `Button` 的字距為 Paper 預設值，未套用 `typography.button`。
+- 空欄位驗證仍使用原生 `Alert.alert`，未改為 Dialog。
+
+React Native Paper 固定在 5.x；6.x 目前為 beta。
 
 ### 導航架構（條件式路由）
 
@@ -233,10 +272,10 @@ const isLoading = useAppSelector((state) =>
 ```
 
 ```
-isLoading === true  →  LoadingScreen（ActivityIndicator）
+isLoading === true  →  LoadingOverlay（覆蓋在目前堆疊上方，堆疊保持掛載）
 
 isAuth === true     →  AuthenticatedStack（Native Stack）
-                          └── HomeTabs（Bottom Tab）
+                          └── HomeTabs（Paper Material Bottom Tabs）
                                 ├── Home
                                 └── Explore
                           └── NotFound
@@ -310,7 +349,7 @@ startFetchingMiddleware → sagaMiddleware → stopFetchingMiddleware
    SIGN_IN ∈ basicAsyncActionTypes
    → dispatch({ type: 'START_FETCHING', payload: 'SIGN_IN' })
    → fetchingReducer: pendingActionTypes = ['SIGN_IN']
-   → Navigation: isLoading = true → 渲染 LoadingScreen
+   → Navigation: isLoading = true → 顯示 LoadingOverlay
 
 3. sagaMiddleware 攔截
    watchSignInSaga: takeLatest('SIGN_IN', signInSaga)
@@ -334,7 +373,8 @@ startFetchingMiddleware → sagaMiddleware → stopFetchingMiddleware
    → Navigation: isLoading = false
 
 6. 路由切換
-   成功：isAuth = true → 渲染 AuthenticatedStack
+    成功：isAuth = true → 渲染 AuthenticatedStack
+   失敗：isAuth = false → 停留在 LoginScreen，顯示 message
    失敗：isAuth = false → 渲染 PublicStack，LoginScreen 顯示 message
 ```
 
@@ -373,12 +413,14 @@ state.auth = { isAuth: false, user: {}, message: '使用者名稱或密碼錯誤
 
 ### UI 顯示
 
-`LoginScreen` 讀取 `state.auth.message`，非空時顯示錯誤區塊：
+`LoginScreen` 讀取 `state.auth.message`，非空時以 Paper `HelperText` 顯示：
 
 ```typescript
 {message ? (
-  <View testID="login-error-message" style={styles.errorContainer}>
-    <Text style={styles.errorText}>{message}</Text>
+  <View testID="login-error-message">
+    <HelperText type="error" style={styles.centered}>
+      {message}
+    </HelperText>
   </View>
 ) : null}
 ```
@@ -572,17 +614,17 @@ e2e/mobile/
 
 | testID | 元件 | 位置 |
 |--------|------|------|
-| `go-to-login-button` | Pressable | PublicScreen |
+| `go-to-login-button` | Button | PublicScreen |
 | `username-input` | TextInput | LoginScreen |
 | `password-input` | TextInput | LoginScreen |
-| `login-button` | Pressable | LoginScreen |
+| `login-button` | Button | LoginScreen |
 | `login-error-message` | View | LoginScreen（有錯誤訊息時顯示） |
-| `home-welcome-title` | ThemedText | HomeScreen |
-| `logout-button` | Pressable | HomeScreen |
-| `home-user-info` | ThemedView | HomeScreen（`user.id` 存在時顯示） |
-| `explore-title` | ThemedText | ExploreScreen |
-| `tab-home` | HapticTab | 底部 Tab（Home） |
-| `tab-explore` | HapticTab | 底部 Tab（Explore） |
+| `home-welcome-title` | Text | HomeScreen |
+| `logout-button` | Button | HomeScreen |
+| `home-user-info` | View | HomeScreen（`user.id` 存在時顯示） |
+| `explore-title` | Appbar.Content | ExploreScreen 頁首 |
+| `tab-home` | Material Bottom Tab（`tabBarButtonTestID`） | 底部 Tab（Home） |
+| `tab-explore` | Material Bottom Tab（`tabBarButtonTestID`） | 底部 Tab（Explore） |
 
 ### 本地執行
 
@@ -643,6 +685,7 @@ maestro test e2e/mobile/flows/regression.yaml \
 | `redux` | Redux core |
 | `redux-saga` | 副作用處理中介軟體 |
 | `redux-persist` | 狀態持久化 |
+| `react-native-paper` | UI 元件（5.x，MD2 主題） |
 | `redux-devtools-expo-dev-plugin` | Redux 除錯工具（Expo DevTools） |
 | `@react-native-async-storage/async-storage` | redux-persist 儲存引擎 |
 | `expo-secure-store` | 安全 token 儲存 |
@@ -654,6 +697,15 @@ maestro test e2e/mobile/flows/regression.yaml \
 | `color` | 顏色處理 |
 | `react-native-modal` | Modal 元件（New Architecture 相容） |
 | `react-native-config` | 環境變數管理 |
+
+---
+
+## 已知問題
+
+| 問題 | 說明 |
+|------|------|
+| E2E 流程未以 Maestro 執行過 | 各 `testID` 是否可被 Maestro 辨識尚未驗證 |
+| `tsc --noEmit` 有型別錯誤 | 以 SDK 57 初始化時，`configureStore.ts` 與 `sagas/watcher.ts` 共 3 個錯誤；`tsconfig.json` 的 `baseUrl` 另有棄用錯誤 |
 
 ---
 
@@ -681,7 +733,8 @@ xcode-select --install
 
 ## 相關資源
 
-- [Expo SDK 53 文件](https://docs.expo.dev/)
+- [Expo 文件](https://docs.expo.dev/)
+- [React Native Paper](https://oss.callstack.com/react-native-paper/)
 - [EAS Build](https://docs.expo.dev/build/introduction/)
 - [React Navigation](https://reactnavigation.org/docs/getting-started)
 - [Redux](https://redux.js.org/introduction/getting-started)
