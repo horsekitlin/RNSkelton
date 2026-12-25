@@ -37,16 +37,10 @@ cp -a -R ../template/* ./src/
 if [ -f ../template/.gitignore ]; then
   cp ../template/.gitignore ./src/
 fi
-if [ -f ../template/.env.example ]; then
-  cp ../template/.env.example ./src/
-fi
 rm -f src/App.js
 
 echo "設定 tsconfig.json（啟用 paths 路徑別名，取代 babel-plugin-root-import）"
 cp ../lastest/tsconfig.json ./tsconfig.json
-
-echo "設定 metro.config.js（啟用 unstable_enablePackageExports 支援 color v5 等 ESM-only 套件）"
-cp ../lastest/metro.config.js ./metro.config.js
 
 echo "設定 eas.json（EAS Build 設定，含 E2E build profile）"
 cp ../lastest/eas.json ./eas.json
